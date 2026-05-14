@@ -567,6 +567,8 @@ body {
 .dim-bar-fill.demand { background: var(--info); }
 .dim-bar-fill.quality { background: var(--accent); }
 .dim-bar-fill.freshness { background: var(--success); }
+.dim-bar-fill.pain          { background: var(--danger); }
+.dim-bar-fill.monetization  { background: var(--warning); }
 
 .score-dim .dim-value {
   width: 36px;
@@ -583,6 +585,55 @@ body {
   color: var(--text-tertiary);
   text-align: right;
   flex-shrink: 0;
+}
+
+/* ── Report Header ─────────────────────────── */
+
+.report-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 0.85rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.report-label {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  letter-spacing: -0.01em;
+}
+
+.report-date {
+  font-size: 0.72rem;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+}
+
+/* ── Radar Chart ───────────────────────────── */
+
+.radar-chart-container {
+  max-width: 260px;
+  margin: 0 auto 1rem;
+}
+
+/* ── Report Row (two-column layout) ────────── */
+
+.report-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.report-row .analysis-card {
+  margin-bottom: 0;
+}
+
+@media (max-width: 768px) {
+  .report-row { grid-template-columns: 1fr; }
 }
 
 /* ── Verdict Banner ────────────────────────── */
@@ -727,6 +778,29 @@ body {
 
 /* ── Feature Gap Section ───────────────────── */
 
+.feature-gap-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+@media (max-width: 600px) {
+  .feature-gap-columns { grid-template-columns: 1fr; }
+}
+
+.feature-gap-group-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.4rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.feature-gap-group-label.complaints { color: var(--danger); }
+.feature-gap-group-label.requests { color: var(--success); }
+
 .feature-gap-list {
   list-style: none;
   padding: 0;
@@ -781,6 +855,77 @@ body {
   font-size: 0.8rem;
   color: var(--text-secondary);
   line-height: 1.5;
+}
+
+/* ── Risk & Strategy Section ───────────────── */
+
+.risk-section, .strategy-section {
+  margin-bottom: 0.85rem;
+}
+
+.risk-section:last-child, .strategy-section:last-child { margin-bottom: 0; }
+
+.risk-group-label, .strategy-group-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
+  margin-bottom: 0.4rem;
+}
+
+.risk-list, .strategy-list {
+  list-style: none;
+  padding: 0;
+}
+
+.risk-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.risk-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 0.45rem;
+}
+
+.risk-dot.high   { background: var(--danger); }
+.risk-dot.medium { background: var(--warning); }
+.risk-dot.low    { background: var(--text-tertiary); }
+
+.risk-text { color: var(--text-secondary); }
+
+.strategy-item {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.strategy-item:last-child { border-bottom: none; }
+
+.strategy-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 600;
+  margin-right: 0.3rem;
+}
+
+.strategy-tag.high   { background: var(--success-bg); color: var(--success); }
+.strategy-tag.medium { background: var(--warning-bg); color: var(--warning); }
+
+.strategy-desc {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin-top: 0.2rem;
 }
 
 /* ── Insight Section ───────────────────────── */

@@ -1,4 +1,5 @@
 let scatterChartInstance = null;
+let radarChartInstance = null;
 
 function renderScatterChart(scoredApps) {
   const canvas = document.getElementById('scatterChart');
@@ -99,6 +100,83 @@ function renderScatterChart(scoredApps) {
           const app = data[idx].app;
           showAppDetail(app);
         }
+      },
+    },
+  });
+}
+
+// ── Radar Chart for 5-dimension opportunity score ──
+
+function renderRadarChart(app) {
+  const canvas = document.getElementById('radarChart');
+  if (!canvas || !app._scores) return;
+
+  if (radarChartInstance) {
+    radarChartInstance.destroy();
+    radarChartInstance = null;
+  }
+
+  const scores = app._scores;
+  const labels = ['市场需求', '竞品质量', '维护活跃', '痛点强度', '变现潜力'];
+  const values = [scores.demand, scores.quality, scores.freshness, scores.pain, scores.monetization];
+
+  radarChartInstance = new Chart(canvas.getContext('2d'), {
+    type: 'radar',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: 'rgba(204, 120, 92, 0.12)',
+        borderColor: 'rgba(204, 120, 92, 0.7)',
+        borderWidth: 2,
+        pointBackgroundColor: [
+          'rgba(91, 143, 185, 0.9)',   // demand - blue
+          'rgba(204, 120, 92, 0.9)',   // quality - coral
+          'rgba(93, 184, 114, 0.9)',   // freshness - green
+          'rgba(198, 69, 69, 0.9)',    // pain - red
+          'rgba(232, 165, 90, 0.9)',   // monetization - amber
+        ],
+        pointBorderColor: '#fff',
+        pointBorderWidth: 1.5,
+        pointRadius: 4,
+        pointHoverRadius: 6,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#fff',
+          borderColor: '#e6dfd8',
+          borderWidth: 1,
+          titleColor: '#141413',
+          bodyColor: '#6c6a64',
+          cornerRadius: 6,
+          displayColors: false,
+          callbacks: {
+            label: ctx => `${ctx.label}: ${ctx.parsed.r.toFixed(1)} / 5`,
+          },
+        },
+      },
+      scales: {
+        r: {
+          min: 0,
+          max: 5,
+          ticks: {
+            stepSize: 1,
+            color: '#8e8b82',
+            font: { size: 9 },
+            backdropColor: 'transparent',
+          },
+          grid: { color: 'rgba(230, 223, 216, 0.5)' },
+          angleLines: { color: 'rgba(230, 223, 216, 0.5)' },
+          pointLabels: {
+            color: '#6c6a64',
+            font: { size: 10, family: "'Inter', sans-serif" },
+          },
+        },
       },
     },
   });

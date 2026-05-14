@@ -56,7 +56,7 @@
         </div>
         <div>
           <h3 class="section-title">机会排行榜</h3>
-          <p class="chart-tips">按机会分数从高到低排列。分数综合考量用户需求量、竞品质量、更新活跃度三个维度。</p>
+          <p class="chart-tips">按机会分数从高到低排列。分数综合考量需求强度、竞品质量、更新活跃、痛点强度、变现潜力五个维度。</p>
           <div class="app-list" id="appList"></div>
         </div>
       </div>
@@ -95,10 +95,16 @@
       </div>
       <div class="app-detail-body">
 
+        <!-- Report Header -->
+        <div class="report-header">
+          <span class="report-label">机会分析报告</span>
+          <span class="report-date" id="reportDate"></span>
+        </div>
+
         <!-- Verdict Banner -->
         <div class="verdict-banner" id="verdictBanner"></div>
 
-        <!-- Score Breakdown -->
+        <!-- Score Breakdown (radar + bars, rendered dynamically) -->
         <div class="score-breakdown" id="scoreBreakdown"></div>
 
         <!-- Insight Box -->
@@ -107,27 +113,39 @@
           <div id="insightItems"></div>
         </div>
 
-        <!-- Revenue Estimate -->
-        <div class="analysis-card" id="revenueSection" style="display:none;">
-          <h4 class="card-title">赚钱预估</h4>
-          <div id="revenueContent"></div>
+        <!-- Row: Revenue + Risk/Strategy -->
+        <div class="report-row">
+          <!-- Revenue Estimate -->
+          <div class="analysis-card" id="revenueSection" style="display:none;">
+            <h4 class="card-title">赚钱预估</h4>
+            <div id="revenueContent"></div>
+          </div>
+
+          <!-- Risk + Strategy -->
+          <div class="analysis-card" id="riskStrategySection" style="display:none;">
+            <h4 class="card-title">风险与切入策略</h4>
+            <div id="riskStrategyContent"></div>
+          </div>
         </div>
 
-        <!-- MVP Features -->
-        <div class="analysis-card" id="mvpSection" style="display:none;">
-          <h4 class="card-title">MVP 功能建议</h4>
-          <div id="mvpContent"></div>
+        <!-- Row: MVP + Persona -->
+        <div class="report-row">
+          <!-- MVP Features -->
+          <div class="analysis-card" id="mvpSection" style="display:none;">
+            <h4 class="card-title">MVP 功能建议</h4>
+            <div id="mvpContent"></div>
+          </div>
+
+          <!-- User Persona -->
+          <div class="analysis-card" id="personaSection" style="display:none;">
+            <h4 class="card-title">用户画像</h4>
+            <div id="personaContent"></div>
+          </div>
         </div>
 
-        <!-- User Persona -->
-        <div class="analysis-card" id="personaSection" style="display:none;">
-          <h4 class="card-title">用户画像</h4>
-          <div id="personaContent"></div>
-        </div>
-
-        <!-- Feature Gaps -->
+        <!-- Feature Gaps (full width) -->
         <div class="analysis-card" id="featureGapSection" style="display:none;">
-          <h4 class="card-title">功能缺口</h4>
+          <h4 class="card-title">用户痛点分析</h4>
           <div id="featureGapContent"></div>
         </div>
 

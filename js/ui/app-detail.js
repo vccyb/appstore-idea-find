@@ -22,6 +22,11 @@ const AppDetail = {
     this.el.classList.add('active');
     this.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
+    // Report date
+    const now = new Date();
+    document.getElementById('reportDate').textContent =
+      `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}`;
+
     // Basic info
     document.getElementById('appIcon').src = app.artworkUrl512 || app.artworkUrl60 || '';
     document.getElementById('appName').textContent = app.trackName || '未知应用';
@@ -62,6 +67,7 @@ const AppDetail = {
     this.renderScoreBreakdown(app);
     this.renderInsights(insights);
     this.renderRevenue(app);
+    this.renderRiskAndStrategy(app, insights);
 
     // ── Async: load reviews then render review-dependent features ──
     const reviewSection = document.getElementById('reviewSection');
@@ -79,7 +85,7 @@ const AppDetail = {
     try {
       const reviews = await fetchReviews(app.trackId);
       if (reviews.length > 0) {
-        // Feature gaps
+        // Feature gaps (now returns { complaints, requests })
         const featureGaps = extractFeatureGaps(reviews);
         this.renderFeatureGaps(featureGaps);
 
@@ -118,7 +124,7 @@ const AppDetail = {
     `;
   },
 
-  // ── 2. Score Breakdown (existing) ──
+  // ── 2. Score Breakdown (5 dimensions + radar) ──
 
   renderScoreBreakdown(app) {
     const container = document.getElementById('scoreBreakdown');
@@ -131,9 +137,14 @@ const AppDetail = {
       { key: 'demand', label: '市场需求', value: scores.demand, color: 'demand', hint: `${(app.userRatingCount || 0).toLocaleString()} 条评论` },
       { key: 'quality', label: '竞品质量', value: scores.quality, color: 'quality', hint: app.averageUserRating ? `评分 ${app.averageUserRating.toFixed(1)}` : '无评分' },
       { key: 'freshness', label: '维护活跃', value: scores.freshness, color: 'freshness', hint: app.currentVersionReleaseDate ? `${Math.floor((Date.now() - new Date(app.currentVersionReleaseDate).getTime()) / (1000*60*60*24))} 天前更新` : '未知' },
+      { key: 'pain', label: '痛点强度', value: scores.pain, color: 'pain', hint: app.averageUserRating ? `基于评分 ${app.averageUserRating.toFixed(1)}` : '无数据' },
+      { key: 'monetization', label: '变现潜力', value: scores.monetization, color: 'monetization', hint: (app.price || 0) === 0 ? '免费市场' : `$${app.price.toFixed(2)} 付费` },
     ];
 
     container.innerHTML = `
+      <div class="radar-chart-container">
+        <canvas id="radarChart"></canvas>
+      </div>
       <div class="score-breakdown-header">
         <span class="total-label">机会分数</span>
         <span>
@@ -152,9 +163,12 @@ const AppDetail = {
         </div>
       `).join('')}
     `;
+
+    // Now render radar chart into the freshly created canvas
+    renderRadarChart(app);
   },
 
-  // ── 3. Insights (existing) ──
+  // ── 3. Insights ──
 
   renderInsights(insights) {
     const container = document.getElementById('insightItems');
@@ -211,7 +225,55 @@ const AppDetail = {
     `;
   },
 
-  // ── 5. MVP ──
+  // ── 5. Risk & Strategy ──
+
+  renderRiskAndStrategy(app, insights) {
+    const section = document.getElementById('riskStrategySection');
+    const content = document.getElementById('riskStrategyContent');
+    const result = generateRiskAndStrategy(app, insights, this.currentCategoryContext);
+
+    section.style.display = 'block';
+
+    let html = '';
+
+    // Risks
+    if (result.risks.length > 0) {
+      html += `
+        <div class="risk-section">
+          <div class="risk-group-label">风险提示</div>
+          <ul class="risk-list">
+            ${result.risks.map(r => `
+              <li class="risk-item">
+                <span class="risk-dot ${r.level}"></span>
+                <span class="risk-text">${r.text}</span>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+      `;
+    }
+
+    // Strategies
+    if (result.strategies.length > 0) {
+      html += `
+        <div class="strategy-section">
+          <div class="strategy-group-label">切入策略</div>
+          <ul class="strategy-list">
+            ${result.strategies.map(s => `
+              <li class="strategy-item">
+                <span class="strategy-tag ${s.fit}">${s.type}</span>
+                <div class="strategy-desc">${s.desc}</div>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+      `;
+    }
+
+    content.innerHTML = html;
+  },
+
+  // ── 6. MVP ──
 
   renderMVP(app, featureGaps) {
     const section = document.getElementById('mvpSection');
@@ -241,7 +303,7 @@ const AppDetail = {
     `;
   },
 
-  // ── 6. Persona ──
+  // ── 7. Persona ──
 
   renderPersona(app, reviews) {
     const section = document.getElementById('personaSection');
@@ -255,32 +317,60 @@ const AppDetail = {
     `;
   },
 
-  // ── 7. Feature Gaps ──
+  // ── 8. Feature Gaps (structured: complaints + requests) ──
 
   renderFeatureGaps(featureGaps) {
     const section = document.getElementById('featureGapSection');
     const content = document.getElementById('featureGapContent');
 
-    if (!featureGaps || featureGaps.length === 0) {
+    // Handle both old array format and new object format
+    let complaints = [];
+    let requests = [];
+
+    if (Array.isArray(featureGaps)) {
+      requests = featureGaps;
+    } else if (featureGaps && typeof featureGaps === 'object') {
+      complaints = featureGaps.complaints || [];
+      requests = featureGaps.requests || [];
+    }
+
+    if (complaints.length === 0 && requests.length === 0) {
       section.style.display = 'none';
       return;
     }
 
     section.style.display = 'block';
+
+    function renderList(items) {
+      if (items.length === 0) return '<div style="font-size:0.82rem;color:var(--text-tertiary);padding:0.3rem 0;">数据不足</div>';
+      return `
+        <ul class="feature-gap-list">
+          ${items.map((g, i) => `
+            <li class="feature-gap-item">
+              <span class="gap-rank">${i + 1}.</span>
+              <span class="gap-text">${g.feature}</span>
+              <span class="gap-count">${g.count}x</span>
+            </li>
+          `).join('')}
+        </ul>
+      `;
+    }
+
     content.innerHTML = `
-      <ul class="feature-gap-list">
-        ${featureGaps.map((g, i) => `
-          <li class="feature-gap-item">
-            <span class="gap-rank">${i + 1}.</span>
-            <span class="gap-text">${g.feature}</span>
-            <span class="gap-count">${g.count}x</span>
-          </li>
-        `).join('')}
-      </ul>
+      <div class="feature-gap-columns">
+        <div>
+          <div class="feature-gap-group-label complaints">用户抱怨</div>
+          ${renderList(complaints)}
+        </div>
+        <div>
+          <div class="feature-gap-group-label requests">功能期望</div>
+          ${renderList(requests)}
+        </div>
+      </div>
     `;
   },
 
-  // ── 8. Sentiment Trend ──
+  // ── 9. Sentiment Trend ──
 
   renderSentiment(sentiment) {
     const section = document.getElementById('sentimentSection');
@@ -342,7 +432,7 @@ const AppDetail = {
     });
   },
 
-  // ── 9. Reviews (existing) ──
+  // ── 10. Reviews ──
 
   renderReviews(reviews) {
     const reviewKeywords = document.getElementById('reviewKeywords');

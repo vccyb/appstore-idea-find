@@ -40,8 +40,9 @@ const CategoryDetail = {
         return;
       }
 
-      // Step 2: Score and sort
-      const scored = scoreAndSort(searchResults);
+      // Step 2: Score and sort (pass context for monetization scoring)
+      const ctx = { totalApps: searchResults.length, apps: searchResults };
+      const scored = scoreAndSort(searchResults, ctx);
       this.currentApps = scored;
 
       // Pass category context to AppDetail for richer insights (pricing map needs apps with price)

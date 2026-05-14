@@ -21,16 +21,51 @@ function freshnessScore(lastUpdateDate) {
   return 5;
 }
 
-// Combined opportunity score (raw 0-125, normalized to 0-100)
-function opportunityScore(app) {
+// Pain Score: based on average rating (lower = stronger pain signal)
+function painScore(app) {
+  const rating = app.averageUserRating;
+  if (!rating) return 2.5;
+  if (rating < 2.0) return 5;
+  if (rating < 2.5) return 4;
+  if (rating < 3.0) return 3;
+  if (rating < 3.5) return 2;
+  if (rating < 4.0) return 1;
+  return 0;
+}
+
+// Monetization Score: potential for making money
+function monetizationScore(app, categoryContext) {
+  const count = app.userRatingCount || 0;
+  const price = app.price || 0;
+  const isFree = price === 0;
+
+  // Check category pricing data if available
+  const pricing = generatePricingMap(categoryContext);
+
+  if (isFree) {
+    if (count > 10000) return 4.5;       // Large market, freemium viable
+    if (count > 1000) return 3.5;        // Medium market
+    if (count > 100) return 2.5;         // Small but viable
+    return 1.5;                          // Too small
+  } else {
+    // Paid app — users already pay, good signal
+    if (price >= 0.99 && price <= 4.99 && count > 500) return 4;
+    if (price >= 0.99 && price <= 9.99) return 3;
+    if (price > 9.99) return 2.5;       // High price = smaller audience
+    return 2;
+  }
+}
+
+// Combined opportunity score — weighted average of 5 dimensions (0-100)
+function opportunityScore(app, categoryContext) {
   const d = demandScore(app.userRatingCount || 0);
   const q = qualityScore(app.averageUserRating || 0);
   const f = freshnessScore(app.currentVersionReleaseDate);
-  return d * q * f;
-}
+  const p = painScore(app);
+  const m = monetizationScore(app, categoryContext);
 
-function normalizeScore(raw) {
-  return Math.round((raw / 125) * 100);
+  const weighted = d * 0.25 + q * 0.25 + f * 0.20 + p * 0.15 + m * 0.15;
+  return Math.round((weighted / 5) * 100);
 }
 
 function opportunityLevel(score) {
@@ -40,9 +75,8 @@ function opportunityLevel(score) {
 }
 
 // Score a single app
-function scoreApp(app) {
-  const raw = opportunityScore(app);
-  const normalized = normalizeScore(raw);
+function scoreApp(app, categoryContext) {
+  const normalized = opportunityScore(app, categoryContext);
   const level = opportunityLevel(normalized);
 
   return {
@@ -51,7 +85,8 @@ function scoreApp(app) {
       demand: demandScore(app.userRatingCount || 0),
       quality: qualityScore(app.averageUserRating || 0),
       freshness: freshnessScore(app.currentVersionReleaseDate),
-      raw,
+      pain: painScore(app),
+      monetization: monetizationScore(app, categoryContext),
       normalized,
       level,
     },
@@ -59,10 +94,10 @@ function scoreApp(app) {
 }
 
 // Score and sort
-function scoreAndSort(apps) {
+function scoreAndSort(apps, categoryContext) {
   return apps
     .filter(app => app.trackId)
-    .map(scoreApp)
+    .map(app => scoreApp(app, categoryContext))
     .sort((a, b) => b._scores.normalized - a._scores.normalized);
 }
 
@@ -349,17 +384,26 @@ function generatePricingMap(categoryContext) {
   };
 }
 
-// ── 3. Feature Gap Mining ────────────────────
+// ── 3. Feature Gap Mining (structured: complaints + requests) ──
 
 function extractFeatureGaps(reviews) {
-  if (!reviews || reviews.length === 0) return [];
+  if (!reviews || reviews.length === 0) return { complaints: [], requests: [] };
 
-  const wantPatterns = [
-    /\bwish\b/i, /\bwant\b/i, /\bneed\b/i, /\bneed\b/i, /\bhope\b/i,
+  const requestPatterns = [
+    /\bwish\b/i, /\bwant\b/i, /\bneed\b/i, /\bhope\b/i,
     /\bshould\b/i, /\bcould\b/i, /\bmissing\b/i, /\badd\b/i,
     /\bwhy (?:doesn't|does not|no|can't|isn't)/i, /\bplease\b/i,
     /\bwould be (?:nice|great|helpful|good)/i, /\bit would be great/i,
     /\bif only\b/i, /\bneeds? to\b/i, /\ballow\b/i, /\bsupport\b/i,
+  ];
+
+  const complaintPatterns = [
+    /\bbroken\b/i, /\bterrible\b/i, /\bworst\b/i, /\buseless\b/i,
+    /\bfrustrating\b/i, /\bannoying\b/i, /\bcrash\b/i, /\bbug/i,
+    /\bslow\b/i, /\bwaste\b/i, /\bdisappointed\b/i, /\bhate\b/i,
+    /\bdoesn't work\b/i, /\bdoes not work\b/i, /\bkeeps crashing\b/i,
+    /\bunusable\b/i, /\bgarbage\b/i, /\bhorrible\b/i, /\bawful\b/i,
+    /\brobble\b/i, /\blost\b/i, /\berased\b/i, /\bdeleted\b/i,
   ];
 
   const stopWords = new Set(['i','me','my','we','our','you','your','it','its','the','a','an',
@@ -373,43 +417,60 @@ function extractFeatureGaps(reviews) {
     'even','like','get','got','make','made','much','really','back','way','thing','things',
     'use','using','used','app','application','one','two','new','time','update','work']);
 
-  const gapCounts = {};
+  function extractPhrases(sentence) {
+    const words = sentence.toLowerCase().replace(/[^a-z0-9\s-]/g, '').split(/\s+/);
+    const meaningful = words.filter(w => w.length > 3 && !stopWords.has(w));
+    const counts = {};
+
+    for (let i = 0; i < meaningful.length - 1; i++) {
+      const phrase = meaningful[i] + ' ' + meaningful[i + 1];
+      counts[phrase] = (counts[phrase] || 0) + 1;
+    }
+    meaningful.forEach(w => {
+      if (w.length > 4) counts[w] = (counts[w] || 0) + 1;
+    });
+
+    return counts;
+  }
+
+  const complaintCounts = {};
+  const requestCounts = {};
 
   reviews.forEach(review => {
     const content = review.content || '';
     const sentences = content.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 10);
 
     sentences.forEach(sentence => {
-      const matches = wantPatterns.some(p => p.test(sentence));
-      if (!matches) return;
+      const isRequest = requestPatterns.some(p => p.test(sentence));
+      const isComplaint = complaintPatterns.some(p => p.test(sentence));
 
-      // Extract key phrases from the sentence
-      const words = sentence.toLowerCase().replace(/[^a-z0-9\s-]/g, '').split(/\s+/);
-      const meaningful = words.filter(w => w.length > 3 && !stopWords.has(w));
+      const phrases = extractPhrases(sentence);
 
-      // Create 2-word phrases
-      for (let i = 0; i < meaningful.length - 1; i++) {
-        const phrase = meaningful[i] + ' ' + meaningful[i + 1];
-        gapCounts[phrase] = (gapCounts[phrase] || 0) + 1;
+      if (isComplaint) {
+        Object.entries(phrases).forEach(([phrase, count]) => {
+          complaintCounts[phrase] = (complaintCounts[phrase] || 0) + count;
+        });
       }
-
-      // Also track single meaningful words
-      meaningful.forEach(w => {
-        if (w.length > 4) {
-          gapCounts[w] = (gapCounts[w] || 0) + 1;
-        }
-      });
+      if (isRequest) {
+        Object.entries(phrases).forEach(([phrase, count]) => {
+          requestCounts[phrase] = (requestCounts[phrase] || 0) + count;
+        });
+      }
     });
   });
 
-  // Sort by frequency, return top 8
-  const sorted = Object.entries(gapCounts)
-    .filter(([_, count]) => count >= 2)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 8)
-    .map(([phrase, count]) => ({ feature: phrase, count }));
+  function sortAndSlice(counts, minCount, maxItems) {
+    return Object.entries(counts)
+      .filter(([_, count]) => count >= minCount)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, maxItems)
+      .map(([phrase, count]) => ({ feature: phrase, count }));
+  }
 
-  return sorted;
+  return {
+    complaints: sortAndSlice(complaintCounts, 2, 5),
+    requests: sortAndSlice(requestCounts, 2, 5),
+  };
 }
 
 // ── 4. MVP Feature Suggestions ───────────────
@@ -438,8 +499,9 @@ function generateMVPFeatures(app, featureGaps) {
     }
   });
 
-  // Must-have: top feature gaps
-  const mustHave = featureGaps.slice(0, 3).map(g => g.feature);
+  // Must-have: top feature gaps (handle both old array and new object format)
+  const gaps = Array.isArray(featureGaps) ? featureGaps : (featureGaps.requests || []);
+  const mustHave = gaps.slice(0, 3).map(g => g.feature);
 
   // Nice-to-have: iOS platform features
   const niceToHave = [];
@@ -564,4 +626,113 @@ function analyzeSentimentTrend(reviews) {
   }
 
   return { months, trend, trendLabel, trendDesc, recentAvg, olderAvg };
+}
+
+// ── 7. Risk Assessment + Entry Strategy ──────
+
+function generateRiskAndStrategy(app, insights, categoryContext) {
+  const risks = [];
+  const strategies = [];
+
+  const rating = app.averageUserRating || 5;
+  const count = app.userRatingCount || 0;
+  const price = app.price || 0;
+  const isFree = price === 0;
+  const lastUpdate = app.currentVersionReleaseDate ? new Date(app.currentVersionReleaseDate) : null;
+  const daysSince = lastUpdate ? Math.floor((Date.now() - lastUpdate.getTime()) / (1000*60*60*24)) : 0;
+  const desc = (app.description || '').toLowerCase();
+  const totalApps = categoryContext?.totalApps || 0;
+  const pricing = generatePricingMap(categoryContext);
+
+  // ── Risk Detection ──
+
+  if (rating > 4.2 && daysSince < 180) {
+    risks.push({ level: 'high', text: '头部产品评分高且更新勤，需要明确的差异化才能切入' });
+  }
+
+  if (count > 50000) {
+    risks.push({ level: 'medium', text: '市场已充分竞争，获客成本可能较高，需要精准的 ASO 策略' });
+  }
+
+  if (desc.includes('ai') || desc.includes('machine learning') || desc.includes('cloud')) {
+    risks.push({ level: 'medium', text: '可能需要后端基础设施，技术复杂度和运维成本较高' });
+  }
+
+  if (totalApps > 100) {
+    risks.push({ level: 'medium', text: '竞争密度高，ASO 优化和口碑传播缺一不可' });
+  }
+
+  if (price > 9.99) {
+    risks.push({ level: 'low', text: '高端定价区间，用户期望高，需要精致的 UI/UX 和稳定的体验' });
+  }
+
+  if (isFree && count > 10000) {
+    risks.push({ level: 'medium', text: '免费主导的市场，付费转化率可能偏低，建议用免费增值模式' });
+  }
+
+  if (rating > 4.0 && count > 5000 && daysSince < 90) {
+    risks.push({ level: 'high', text: '竞品强势（高分+活跃+大量用户），切入难度大' });
+  }
+
+  // ── Entry Strategy ──
+
+  if (rating < 3.0 && count > 1000) {
+    strategies.push({
+      type: '极简版',
+      desc: '竞品评分低说明核心体验有问题。做一个只聚焦 1-2 个核心功能的极简版，把体验做到极致',
+      fit: 'high',
+    });
+    strategies.push({
+      type: '专业版',
+      desc: '用户抱怨功能不足，做一个功能更丰富的版本，满足高级用户需求',
+      fit: 'medium',
+    });
+  }
+
+  if (daysSince > 365) {
+    strategies.push({
+      type: '现代版',
+      desc: '竞品久未更新，用 SwiftUI 重做，支持 Widget / 快捷指令 / Live Activity 等 iOS 新特性',
+      fit: 'high',
+    });
+  }
+
+  if (pricing && pricing.freeRatio > 70) {
+    strategies.push({
+      type: '付费精简版',
+      desc: `类别中 ${pricing.freeRatio}% 为免费应用，做一个 $3.99 一次性购买的"无广告无订阅"版本`,
+      fit: 'high',
+    });
+  } else if (pricing && pricing.freeRatio < 40) {
+    strategies.push({
+      type: '免费增值版',
+      desc: '市场以付费为主，做免费基础版快速获取用户，再通过 Pro 内购变现',
+      fit: 'high',
+    });
+  }
+
+  // Check if description is English-only (no Chinese localization)
+  const hasChinese = /[\u4e00-\u9fff]/.test(app.description || '');
+  if (!hasChinese) {
+    strategies.push({
+      type: '本地化版',
+      desc: '竞品无中文支持，做中文本地化版本切入华人市场',
+      fit: 'medium',
+    });
+  }
+
+  // Deduplicate and limit
+  const uniqueRisks = risks.slice(0, 4);
+  const uniqueStrategies = strategies.slice(0, 3);
+
+  // Fallback if nothing detected
+  if (uniqueStrategies.length === 0) {
+    uniqueStrategies.push({
+      type: '调研验证',
+      desc: '建议先做最小原型验证需求，通过社区反馈确认方向后再投入开发',
+      fit: 'medium',
+    });
+  }
+
+  return { risks: uniqueRisks, strategies: uniqueStrategies };
 }

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App Store Insight</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="app-header">
+    <h1>App Store Insight</h1>
+    <p>发现被忽视的细分市场 — 评分低、久未更新、但用户需求旺盛的方向</p>
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="输入关键词探索，如：冥想、记账、习惯追踪...">
+      <button class="btn-search" id="btnSearch">搜索</button>
+      <button class="btn-inspire" id="btnInspire">随机灵感</button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-content">
+
+    <!-- Progress -->
+    <div class="progress-bar" id="progressBar">
+      <span class="progress-text" id="progressText">正在加载数据...</span>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- Category Grid -->
+    <section id="categorySection">
+      <h2 class="section-title">类别全景</h2>
+      <div class="category-grid" id="categoryGrid"></div>
+    </section>
+
+    <!-- Category Detail -->
+    <section class="category-detail" id="categoryDetail">
+      <div class="detail-header">
+        <h2 id="detailTitle">类别详情</h2>
+        <button class="btn-close" id="btnCloseDetail">&times;</button>
+      </div>
+      <div class="detail-body">
+        <div>
+          <h3 class="section-title">机会分布图</h3>
+          <p class="chart-tips">横轴 = 用户评分（越低越不满意），纵轴 = 评论数（越多需求越大）。气泡越大 = 机会分越高。点击气泡查看详情。</p>
+          <div class="chart-container">
+            <canvas id="scatterChart"></canvas>
+          </div>
+        </div>
+        <div>
+          <h3 class="section-title">机会排行榜</h3>
+          <p class="chart-tips">按机会分数从高到低排列。分数综合考量用户需求量、竞品质量、更新活跃度三个维度。</p>
+          <div class="app-list" id="appList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- App Detail -->
+    <section class="app-detail" id="appDetail">
+      <div class="app-detail-header">
+        <img class="app-detail-icon" id="appIcon" src="" alt="">
+        <div class="app-detail-info">
+          <h3 id="appName">App Name</h3>
+          <div class="developer" id="appDeveloper">Developer</div>
+          <div class="app-detail-stats">
+            <div class="stat-item">
+              <div class="stat-value" id="appRating">-</div>
+              <div class="stat-label">评分</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="appRatingCount">-</div>
+              <div class="stat-label">评论数</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="appLastUpdate">-</div>
+              <div class="stat-label">最后更新</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="appPrice">-</div>
+              <div class="stat-label">价格</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="appOppScore">-</div>
+              <div class="stat-label">机会分</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="app-detail-body">
+
+        <!-- Verdict Banner -->
+        <div class="verdict-banner" id="verdictBanner"></div>
+
+        <!-- Score Breakdown -->
+        <div class="score-breakdown" id="scoreBreakdown"></div>
+
+        <!-- Insight Box -->
+        <div class="insight-box" id="appInsight">
+          <h4>可行性分析</h4>
+          <div id="insightItems"></div>
+        </div>
+
+        <!-- Revenue Estimate -->
+        <div class="analysis-card" id="revenueSection" style="display:none;">
+          <h4 class="card-title">赚钱预估</h4>
+          <div id="revenueContent"></div>
+        </div>
+
+        <!-- MVP Features -->
+        <div class="analysis-card" id="mvpSection" style="display:none;">
+          <h4 class="card-title">MVP 功能建议</h4>
+          <div id="mvpContent"></div>
+        </div>
+
+        <!-- User Persona -->
+        <div class="analysis-card" id="personaSection" style="display:none;">
+          <h4 class="card-title">用户画像</h4>
+          <div id="personaContent"></div>
+        </div>
+
+        <!-- Feature Gaps -->
+        <div class="analysis-card" id="featureGapSection" style="display:none;">
+          <h4 class="card-title">功能缺口</h4>
+          <div id="featureGapContent"></div>
+        </div>
+
+        <!-- Sentiment Trend -->
+        <div class="analysis-card" id="sentimentSection" style="display:none;">
+          <h4 class="card-title">用户情绪趋势</h4>
+          <div id="sentimentContent"></div>
+          <div style="height:120px; margin-top:0.5rem;">
+            <canvas id="sentimentChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Reviews -->
+        <div id="reviewSection" style="display:none;">
+          <div class="review-header">
+            <h4 class="section-title" style="margin-bottom:0;">用户常见抱怨</h4>
+            <button class="btn-translate-all" id="btnTranslateAll">翻译全部</button>
+          </div>
+          <div class="review-keywords" id="reviewKeywords"></div>
+          <ul id="reviewQuotes" style="margin-top:0;"></ul>
+        </div>
+
+        <a class="btn-appstore" id="appStoreLink" href="#" target="_blank">在 App Store 中查看</a>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Scripts (order matters: data first, then api, scoring, ui, app) -->
+  <script src="js/data/constants.js"></script>
+  <script src="js/data/genres.js"></script>
+  <script src="js/api/cache.js"></script>
+  <script src="js/api/scheduler.js"></script>
+  <script src="js/api/itunes-search.js"></script>
+  <script src="js/api/translate.js"></script>
+  <script src="js/scoring/opportunity.js"></script>
+  <script src="js/scoring/category.js"></script>
+  <script src="js/ui/progress.js"></script>
+  <script src="js/ui/charts.js"></script>
+  <script src="js/ui/category-grid.js"></script>
+  <script src="js/ui/category-detail.js"></script>
+  <script src="js/ui/app-detail.js"></script>
+  <script src="js/ui/search-bar.js"></script>
+  <script src="js/app.js"></script>
+
+</body>
+</html>

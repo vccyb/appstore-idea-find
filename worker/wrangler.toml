@@ -1,0 +1,9 @@
+name = "appstore-cors-proxy"
+main = "cors-proxy.js"
+compatibility_date = "2024-01-01"
+
+[vars]
+
+[[kv_namespaces]]
+binding = "CACHE"
+id = "YOUR_KV_NAMESPACE_ID"
